@@ -12,7 +12,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Bersihkan token login yang sudah kedaluwarsa lebih dari 24 jam (butuh cron: lihat panduan deploy).
+        $schedule->command('sanctum:prune-expired --hours=24')->daily();
     }
 
     /**

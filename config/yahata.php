@@ -28,4 +28,8 @@ return [
         ['code' => 12, 'name' => 'Delay Job Order',                    'is_downtime' => true],
         ['code' => 13, 'name' => 'No Plan',                            'is_downtime' => true],
     ],
+
+    // Password admin pertama untuk seeder. Dibaca lewat config() (bukan env() di seeder)
+    // supaya tetap bekerja setelah `php artisan config:cache`. Di production WAJIB diisi.
+    'admin_password' => env('SEED_ADMIN_PASSWORD'),
 ];
