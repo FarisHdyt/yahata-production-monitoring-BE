@@ -84,6 +84,19 @@ class DowntimeEventRequest extends FormRequest
             $end = $this->endAt();
             $now = now();
 
+            // Tolak waktu di masa depan (toleransi 5 menit untuk selisih jam browser/server).
+            $limit = $now->copy()->addMinutes(5);
+            if ($start->gt($limit)) {
+                $v->errors()->add('startAt', 'Waktu mulai tidak boleh di masa depan.');
+
+                return;
+            }
+            if ($end && $end->gt($limit)) {
+                $v->errors()->add('endAt', 'Waktu selesai tidak boleh di masa depan.');
+
+                return;
+            }
+
             if (! $end && DowntimeEvent::where('machine_id', $machine->id)
                 ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
                 ->whereNull('end_at')->exists()) {

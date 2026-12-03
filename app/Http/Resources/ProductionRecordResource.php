@@ -17,8 +17,10 @@ class ProductionRecordResource extends JsonResource
         // Target teoritis = RPM x pcs/revolusi x menit produksi (asumsi: RPM = putaran per menit).
         $mp = $this->machine?->masterProduction;
         $minutes = Shift::toMinutes($end) - Shift::toMinutes($start);
-        $target = ($mp?->rpm && $mp?->pcs_per_revolution)
-            ? (int) round($mp->rpm * $mp->pcs_per_revolution * $minutes)
+        // Pakai RPM yang tersimpan di record (part yang benar-benar dijalankan); master hanya fallback.
+        $rpm = ($this->rpm !== null && $this->rpm > 0) ? $this->rpm : $mp?->rpm;
+        $target = ($rpm && $mp?->pcs_per_revolution && $minutes > 0)
+            ? (int) round($rpm * $mp->pcs_per_revolution * $minutes)
             : null;
 
         return [
@@ -32,7 +34,7 @@ class ProductionRecordResource extends JsonResource
             'endTime' => $end,
             'counterStart' => $this->counter_start,
             'counterEnd' => $this->counter_end,
-            'rpm' => $this->rpm ?? $mp?->rpm,
+            'rpm' => $rpm,
             'output' => $this->output,
             'targetOutput' => $target,
             'productivity' => $target ? round($this->output / $target * 100, 1) : null,

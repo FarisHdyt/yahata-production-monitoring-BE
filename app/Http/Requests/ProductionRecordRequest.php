@@ -24,7 +24,7 @@ class ProductionRecordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'date' => ['required', 'date_format:Y-m-d'],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'shift' => ['required', Rule::in(array_keys(Shift::all()))],
             'machine' => ['required', 'string', Rule::exists('machines', 'name')],
             'partNumber' => ['required', 'string', 'max:100'],
@@ -44,6 +44,7 @@ class ProductionRecordRequest extends FormRequest
         return [
             'partNumber.required' => 'Mesin belum memiliki Part Number. Periksa Master Production terlebih dahulu.',
             'output.integer' => 'Output harus berupa bilangan bulat lebih dari 0.',
+            'date.before_or_equal' => 'Tanggal produksi tidak boleh di masa depan.',
             'output.min' => 'Output harus berupa bilangan bulat lebih dari 0.',
             'pic.required' => 'Nama PIC wajib diisi.',
         ];
@@ -65,6 +66,14 @@ class ProductionRecordRequest extends FormRequest
                     'startTime',
                     "Waktu produksi harus berada dalam jadwal {$shift['name']}: {$shift['start']} - {$shift['end']}."
                 );
+
+                return;
+            }
+
+            // Jam selesai tidak boleh melewati waktu sekarang (toleransi 5 menit) pada hari ini.
+            if ($this->input('date') === now()->toDateString()
+                && Shift::toMinutes($end) > Shift::toMinutes(now()->format('H:i')) + 5) {
+                $v->errors()->add('endTime', 'Jam selesai tidak boleh lebih dari waktu sekarang.');
 
                 return;
             }
