@@ -12,6 +12,9 @@ use App\Http\Controllers\ShiftAssignmentController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('health', fn () => response()->json(['status' => 'ok']))
+    ->middleware('throttle:60,1');
+
 // ---------- Auth ----------
 Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login']);

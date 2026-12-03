@@ -8,6 +8,13 @@ use Tests\TestCase;
 
 class ApiContractTest extends TestCase
 {
+    public function test_health_endpoint_is_public_and_returns_only_ok_status(): void
+    {
+        $this->getJson('/api/health')
+            ->assertOk()
+            ->assertExactJson(['status' => 'ok']);
+    }
+
     public function test_master_production_routes_bind_machines_by_name(): void
     {
         $route = collect(Route::getRoutes())->first(
