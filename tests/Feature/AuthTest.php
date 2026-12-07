@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\DowntimeCategory;
+use App\Models\DowntimeEvent;
 use App\Models\Machine;
+use App\Models\MasterProduction;
 use App\Models\ProductionRecord;
+use App\Models\ShiftAssignment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -103,17 +107,78 @@ class AuthTest extends TestCase
             'date' => '2026-11-24', 'shift' => 1, 'machine_id' => $machine->id, 'part_number' => 'PN-1',
             'start_time' => '07:00:00', 'end_time' => '08:00:00', 'output' => 100, 'pic' => 'Budi',
         ]);
+        $assignment = ShiftAssignment::create([
+            'date' => '2026-11-24', 'shift' => 1, 'machine_id' => $machine->id, 'pic' => 'Budi',
+        ]);
 
         Sanctum::actingAs(User::factory()->create());
 
         $this->getJson('/api/users')->assertStatus(403);
         $this->deleteJson("/api/production-records/{$record->id}")->assertStatus(403);
+        $this->deleteJson("/api/shift-assignments/{$assignment->id}")->assertStatus(403);
+        $this->postJson('/api/shift-assignments/bulk', [
+            'date' => '2026-11-24',
+            'shift' => 1,
+            'assignments' => [['machine' => 'BP-450', 'pic' => '', 'notes' => '']],
+        ])->assertStatus(403);
         $this->putJson('/api/master-productions/BP-450', ['partNumber' => 'X'])->assertStatus(403);
         $this->getJson('/api/meta')->assertOk();
         $this->assertDatabaseHas('production_records', ['id' => $record->id]);
+        $this->assertDatabaseHas('shift_assignments', ['id' => $assignment->id]);
 
         Sanctum::actingAs(User::factory()->admin()->create());
         $this->deleteJson("/api/production-records/{$record->id}")->assertNoContent();
+        $this->postJson('/api/shift-assignments/bulk', [
+            'date' => '2026-11-24',
+            'shift' => 1,
+            'assignments' => [['machine' => 'BP-450', 'pic' => '', 'notes' => '']],
+        ])->assertOk();
+        $this->assertDatabaseMissing('shift_assignments', ['id' => $assignment->id]);
+    }
+
+    public function test_only_admin_can_reset_operational_data(): void
+    {
+        $machine = Machine::create(['name' => 'BP-450']);
+        $category = DowntimeCategory::create([
+            'code' => 99,
+            'name' => 'Test Downtime',
+            'is_downtime' => true,
+        ]);
+        $production = ProductionRecord::create([
+            'date' => '2026-11-24', 'shift' => 1, 'machine_id' => $machine->id, 'part_number' => 'PN-1',
+            'start_time' => '07:00:00', 'end_time' => '08:00:00', 'output' => 100, 'pic' => 'Budi',
+        ]);
+        $downtime = DowntimeEvent::create([
+            'machine_id' => $machine->id,
+            'category_code' => $category->code,
+            'start_at' => '2026-11-24 09:00:00',
+        ]);
+        $assignment = ShiftAssignment::create([
+            'date' => '2026-11-24', 'shift' => 1, 'machine_id' => $machine->id, 'pic' => 'Budi',
+        ]);
+        $master = MasterProduction::create([
+            'machine_id' => $machine->id,
+            'part_number' => 'PN-1',
+        ]);
+
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/admin/reset-operational-data')->assertStatus(403);
+        $this->assertDatabaseHas('production_records', ['id' => $production->id]);
+        $this->assertDatabaseHas('downtime_events', ['id' => $downtime->id]);
+        $this->assertDatabaseHas('shift_assignments', ['id' => $assignment->id]);
+        $this->assertDatabaseHas('master_productions', ['id' => $master->id]);
+
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        $this->postJson('/api/admin/reset-operational-data')
+            ->assertOk()
+            ->assertJsonPath('data.resetMasters', true);
+
+        $this->assertDatabaseMissing('production_records', ['id' => $production->id]);
+        $this->assertDatabaseMissing('downtime_events', ['id' => $downtime->id]);
+        $this->assertDatabaseMissing('shift_assignments', ['id' => $assignment->id]);
+        $this->assertDatabaseMissing('master_productions', ['id' => $master->id]);
     }
 
     public function test_admin_creates_user_with_optional_nik_and_nik_is_locked_once_set(): void

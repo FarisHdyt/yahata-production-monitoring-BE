@@ -81,6 +81,17 @@ class ShiftAssignmentController extends Controller
         $date = $request->input('date');
         $shift = (int) $request->input('shift');
         $items = collect($request->input('assignments', []));
+
+        $containsDeletion = $items->contains(
+            fn ($item) => trim((string) ($item['pic'] ?? '')) === ''
+        );
+
+        if ($containsDeletion && $request->user()->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya admin yang dapat menghapus penugasan PIC.',
+            ], 403);
+        }
+
         $machineIds = Machine::whereIn('name', $items->pluck('machine')->filter()->unique()->values())->pluck('id', 'name');
 
         $saved = [];
