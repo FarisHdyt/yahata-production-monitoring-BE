@@ -8,11 +8,12 @@ use Illuminate\Http\Request;
 class TrustProxies extends Middleware
 {
     /**
-     * The trusted proxies for this application.
+     * Percaya semua proxy di depan aplikasi (Docker / PaaS). Aman jika server hanya
+     * bisa dijangkau lewat proxy platform; jangan dipakai bila port aplikasi terbuka langsung ke internet.
      *
      * @var array<int, string>|string|null
      */
-    protected $proxies;
+    protected $proxies = '*';
 
     /**
      * The headers that should be used to detect proxies.
