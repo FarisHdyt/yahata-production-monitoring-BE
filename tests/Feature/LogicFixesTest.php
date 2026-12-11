@@ -150,9 +150,91 @@ class LogicFixesTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors('endAt');
     }
 
-    public function test_shift_boundary_is_1500(): void
+    /**
+     * Shift 2 dijadwalkan mulai 14:00, tetapi jam 14:00-14:59 tumpang tindih dengan Shift 1
+     * (serah terima) dan MILIK SHIFT 1. Shift 2 baru berlaku sejak 15:00.
+     */
+    public function test_shift_boundary_overlap_hour_belongs_to_shift1(): void
     {
-        $this->assertSame(1, Shift::forDateTime(\Carbon\Carbon::parse('2026-09-01 14:30')));
-        $this->assertSame(2, Shift::forDateTime(\Carbon\Carbon::parse('2026-09-01 15:00')));
+        $at = fn (string $time) => Shift::forDateTime(\Carbon\Carbon::parse("2026-09-01 {$time}"));
+
+        $this->assertNull($at('05:59'));
+        $this->assertSame(1, $at('06:00'));
+        $this->assertSame(1, $at('13:59'));
+        $this->assertSame(1, $at('14:00'));
+        $this->assertSame(1, $at('14:59'));
+        $this->assertSame(2, $at('15:00'));
+        $this->assertSame(2, $at('22:59'));
+        $this->assertNull($at('23:00'));
+    }
+
+    public function test_production_window_trims_overlap_owned_by_shift1(): void
+    {
+        $this->assertSame(['start' => '06:00', 'end' => '15:00'], Shift::productionWindow(1));
+        $this->assertSame(['start' => '15:00', 'end' => '23:00'], Shift::productionWindow(2));
+        $this->assertNull(Shift::productionWindow(3));
+    }
+
+    private function productionPayload(string $machine, int $shift, string $start, string $end): array
+    {
+        return [
+            'date' => now()->subDay()->toDateString(),
+            'shift' => $shift,
+            'machine' => $machine,
+            'partNumber' => 'PART-X',
+            'startTime' => $start,
+            'endTime' => $end,
+            'rpm' => 50,
+            'output' => 1000,
+            'pic' => 'Budi',
+        ];
+    }
+
+    public function test_shift2_production_cannot_start_in_handover_hour(): void
+    {
+        $this->login();
+        $machine = Machine::create(['name' => 'TEST-07']);
+
+        $this->postJson('/api/production-records', $this->productionPayload($machine->name, 2, '14:00', '15:00'))
+            ->assertStatus(422)->assertJsonValidationErrors('startTime');
+
+        $this->postJson('/api/production-records', $this->productionPayload($machine->name, 2, '14:30', '16:00'))
+            ->assertStatus(422)->assertJsonValidationErrors('startTime');
+
+        $this->postJson('/api/production-records', $this->productionPayload($machine->name, 2, '15:00', '16:00'))
+            ->assertCreated();
+    }
+
+    public function test_shift1_production_may_cover_handover_hour_and_blocks_shift2_overlap(): void
+    {
+        $this->login();
+        $machine = Machine::create(['name' => 'TEST-08']);
+
+        $this->postJson('/api/production-records', $this->productionPayload($machine->name, 1, '14:00', '15:00'))
+            ->assertCreated();
+
+        // Shift 1 tidak boleh lewat 15:00.
+        $this->postJson('/api/production-records', $this->productionPayload($machine->name, 1, '14:30', '15:30'))
+            ->assertStatus(422)->assertJsonValidationErrors('startTime');
+
+        // Shift 2 yang mulai tepat 15:00 tidak bertabrakan dengan catatan Shift 1 sampai 15:00.
+        $this->postJson('/api/production-records', $this->productionPayload($machine->name, 2, '15:00', '16:00'))
+            ->assertCreated();
+    }
+
+    public function test_downtime_started_in_handover_hour_is_counted_as_shift1(): void
+    {
+        $this->login();
+        $this->seed(DowntimeCategorySeeder::class);
+        $machine = Machine::create(['name' => 'TEST-09']);
+        $category = \App\Models\DowntimeCategory::where('is_downtime', true)->first();
+        $day = now()->subDay()->toDateString();
+
+        $this->postJson('/api/downtime-events', [
+            'machine' => $machine->name,
+            'categoryCode' => $category->code,
+            'startAt' => "{$day} 14:30:00",
+            'endAt' => "{$day} 14:50:00",
+        ])->assertCreated()->assertJsonPath('data.shift', 'Shift 1');
     }
 }

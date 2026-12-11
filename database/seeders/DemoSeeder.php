@@ -136,8 +136,11 @@ class DemoSeeder extends Seeder
         int $daysAgo,
         array &$counters
     ): void {
-        $start = $cfg['start'];
-        $end = $cfg['end'];
+        // Jam tumpang tindih (14:00-15:00) milik Shift 1, jadi Shift 2 dicatat mulai 15:00
+        // supaya tidak bertabrakan dengan catatan Shift 1 pada mesin dan tanggal yang sama.
+        $window = \App\Support\Shift::productionWindow($shift);
+        $start = $window['start'];
+        $end = $window['end'];
         $minutes = \App\Support\Shift::toMinutes($end) - \App\Support\Shift::toMinutes($start);
 
         $rpm = (float) $master->rpm;

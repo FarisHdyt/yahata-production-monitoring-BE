@@ -7,9 +7,14 @@ return [
         'YH-1552', 'ZH-30200',
     ],
 
+    // Jadwal shift. Shift 2 mulai 14:00 sedangkan Shift 1 selesai 15:00, jadi jam 14:00-15:00
+    // TUMPANG TINDIH (pertemuan/serah terima satu jam penuh). Aturannya, jam itu MILIK SHIFT 1:
+    //  - downtime yang mulai di jam itu dihitung Shift 1 (Shift::forDateTime);
+    //  - catatan produksi Shift 2 baru boleh mulai 15:00 (Shift::productionWindow).
+    // Urutan array menentukan pemilik jam tumpang tindih: shift yang LEBIH DULU menang.
     'shifts' => [
         1 => ['key' => 'shift1', 'name' => 'Shift 1', 'start' => '06:00', 'end' => '15:00'],
-        2 => ['key' => 'shift2', 'name' => 'Shift 2', 'start' => '15:00', 'end' => '23:00'],
+        2 => ['key' => 'shift2', 'name' => 'Shift 2', 'start' => '14:00', 'end' => '23:00'],
     ],
 
     // is_downtime=false -> Running Production, tidak dihitung downtime

@@ -58,14 +58,19 @@ class ProductionRecordRequest extends FormRequest
             }
 
             $shift = Shift::get((int) $this->input('shift'));
+            // Jam tumpang tindih (14:00-15:00) milik Shift 1, jadi produksi Shift 2 mulai 15:00.
+            $window = Shift::productionWindow((int) $this->input('shift'));
             $start = $this->input('startTime');
             $end = $this->input('endTime');
 
-            if ($start >= $end || $start < $shift['start'] || $end > $shift['end']) {
-                $v->errors()->add(
-                    'startTime',
-                    "Waktu produksi harus berada dalam jadwal {$shift['name']}: {$shift['start']} - {$shift['end']}."
-                );
+            if ($start >= $end || $start < $window['start'] || $end > $window['end']) {
+                $message = "Waktu produksi harus berada dalam jadwal {$shift['name']}: {$window['start']} - {$window['end']}.";
+
+                if ($window['start'] !== $shift['start']) {
+                    $message .= " Jam {$shift['start']} - {$window['start']} adalah serah terima dan dicatat sebagai shift sebelumnya.";
+                }
+
+                $v->errors()->add('startTime', $message);
 
                 return;
             }
