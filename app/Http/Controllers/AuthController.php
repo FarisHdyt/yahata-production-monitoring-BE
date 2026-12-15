@@ -47,6 +47,12 @@ class AuthController extends Controller
             ], Response::HTTP_FORBIDDEN);
         }
 
+        if ($user->role === 'operator') {
+            return response()->json([
+                'message' => 'Masuk melalui Superapps YFI.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
         RateLimiter::clear($key);
 
         return $this->issueToken($user, $request->input('deviceName', 'web'));

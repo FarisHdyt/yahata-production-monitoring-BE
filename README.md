@@ -57,6 +57,26 @@ Thank you for considering contributing to the Laravel framework! The contributio
 
 In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
 
+## Pemulihan Akun Admin Darurat
+
+Sediakan sedikitnya dua akun admin aktif. Admin cadangan harus memiliki username dan NIK terdaftar,
+serta password disimpan oleh PIC yang berwenang.
+
+Untuk mengaktifkan dan mereset password seorang admin dari server:
+
+```bash
+php artisan user:reset-admin username-admin --password="PasswordBaru123"
+```
+
+Opsi `--password` dapat diganti dengan input tersembunyi bila perintah dijalankan tanpa opsi tersebut.
+Perintah selalu mencabut seluruh token akun dan mencatat reset sebagai audit terstruktur, tetapi tidak
+mencetak atau menyimpan password dalam log.
+
+Setelah pembaruan, jalankan `php artisan migrate` pada database yang digunakan agar tabel
+`account_audit_logs` tersedia. Untuk pemulihan admin, jalankan
+`php artisan user:reset-admin <username>` tanpa opsi `--password` agar sandi diminta lewat input
+tersembunyi dan tidak tersimpan dalam riwayat shell.
+
 ## Security Vulnerabilities
 
 If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.

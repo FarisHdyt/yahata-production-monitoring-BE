@@ -31,19 +31,32 @@ class StoreUserRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nik' => ['nullable', 'string', 'max:30', 'regex:/^[A-Z0-9.\-]+$/', 'unique:users,nik'],
+            'nik' => [
+                'required_if:role,operator',
+                'nullable',
+                'string',
+                'max:30',
+                'regex:/^[A-Z0-9.\-]+$/',
+                'unique:users,nik',
+            ],
             'name' => ['required', 'string', 'max:100'],
             'username' => ['required', 'string', 'alpha_dash', 'min:3', 'max:50', 'unique:users,username'],
             'email' => ['nullable', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'isActive' => ['nullable', 'boolean'],
-            'password' => ['required', 'string', Password::min(8)->letters()->numbers()],
+            'password' => [
+                'required_if:role,admin',
+                'nullable',
+                'string',
+                Password::min(8)->letters()->numbers(),
+            ],
         ];
     }
 
     public function messages(): array
     {
         return [
+            'nik.required_if' => 'NIK wajib diisi untuk operator.',
             'nik.regex' => 'NIK hanya boleh berisi huruf, angka, titik, dan strip.',
             'nik.unique' => 'NIK sudah digunakan.',
         ];
