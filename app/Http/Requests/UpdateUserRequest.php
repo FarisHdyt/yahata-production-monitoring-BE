@@ -31,7 +31,11 @@ class UpdateUserRequest extends FormRequest
     {
         $id = $this->route('user')->id;
         $user = $this->route('user');
-        $requiresNik = $this->input('role') === 'operator' && empty($user->nik);
+        // Operator hanya bisa masuk lewat SSO (dicocokkan dengan NIK), jadi operator AKTIF wajib punya NIK.
+        // Operator lama tanpa NIK tetap boleh dinonaktifkan/diedit selama statusnya nonaktif.
+        $requiresNik = $this->input('role') === 'operator'
+            && empty($user->nik)
+            && $this->boolean('isActive');
 
         return [
             'nik' => [

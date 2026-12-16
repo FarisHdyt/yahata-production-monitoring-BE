@@ -478,6 +478,55 @@ class AuthTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors('nik');
     }
 
+    public function test_legacy_operator_without_nik_can_be_deactivated_but_not_kept_active(): void
+    {
+        $admin = User::factory()->admin()->create();
+        Sanctum::actingAs($admin);
+
+        $legacy = User::factory()->create([
+            'name' => 'Operator Lama',
+            'username' => 'operator-lama',
+            'nik' => null,
+            'role' => 'operator',
+            'is_active' => true,
+        ]);
+        $legacy->createToken('web');
+
+        // Tetap aktif tanpa NIK: ditolak (akun tidak akan pernah bisa masuk).
+        $this->putJson("/api/users/{$legacy->id}", [
+            'name' => 'Operator Lama',
+            'username' => 'operator-lama',
+            'role' => 'operator',
+            'nik' => null,
+            'isActive' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors('nik');
+
+        // Dinonaktifkan tanpa NIK: boleh, dan semua token dicabut.
+        $this->putJson("/api/users/{$legacy->id}", [
+            'name' => 'Operator Lama',
+            'username' => 'operator-lama',
+            'role' => 'operator',
+            'nik' => null,
+            'isActive' => false,
+        ])->assertOk()->assertJsonPath('data.isActive', false);
+
+        $this->assertFalse($legacy->fresh()->is_active);
+        $this->assertSame(0, $legacy->tokens()->count());
+        $this->assertDatabaseHas('account_audit_logs', [
+            'target_id' => $legacy->id,
+            'action' => 'deactivated',
+        ]);
+
+        // Diaktifkan lagi hanya bila NIK diisi.
+        $this->putJson("/api/users/{$legacy->id}", [
+            'name' => 'Operator Lama',
+            'username' => 'operator-lama',
+            'role' => 'operator',
+            'nik' => 'LAMA-1',
+            'isActive' => true,
+        ])->assertOk()->assertJsonPath('data.nik', 'LAMA-1');
+    }
+
     public function test_emergency_admin_reset_command_reactivates_and_revokes_tokens(): void
     {
         $admin = User::factory()->admin()->create([
