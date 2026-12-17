@@ -32,7 +32,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // ===== Operator & admin: baca + input =====
     Route::get('meta', [MetaController::class, 'index']);
-    Route::get('dashboard/bundle', [DashboardController::class, 'bundle']);
     Route::get('dashboard', [DashboardController::class, 'index']);
 
     // Master Production (per mesin): baca
