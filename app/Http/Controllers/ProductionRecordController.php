@@ -22,17 +22,7 @@ class ProductionRecordController extends Controller
             ->orderByDesc('start_time')
             ->get();
 
-        $today = now()->toDateString();
-
-        return ProductionRecordResource::collection($records)->additional([
-            'summary' => [
-                'filteredCount' => $records->count(),
-                'totalRecords' => ProductionRecord::count(),
-                'todayRecords' => ProductionRecord::whereDate('date', $today)->count(),
-                'todayOutput' => (int) ProductionRecord::whereDate('date', $today)->sum('output'),
-                'allTimeOutput' => (int) ProductionRecord::sum('output'),
-            ],
-        ]);
+        return ProductionRecordResource::collection($records);
     }
 
     public function store(ProductionRecordRequest $request)

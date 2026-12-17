@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Support\Shift;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 trait ParsesFilters
@@ -26,7 +27,7 @@ trait ParsesFilters
             return in_array($value, [null, '', 'all'], true) ? null : $value;
         };
 
-        return [
+        $filters = [
             'date' => $clean('date'),
             'startDate' => $clean('startDate'),
             'endDate' => $clean('endDate'),
@@ -35,5 +36,20 @@ trait ParsesFilters
             'partNumber' => $clean('partNumber'),
             'status' => $clean('status'),
         ];
+
+        // Riwayat yang tidak diberi rentang dibatasi agar pemanggilan API yang lupa
+        // filter tidak memuat seluruh tabel. Frontend normal masih mengirim filter.
+        if (! $filters['date']) {
+            if (! $filters['startDate'] && ! $filters['endDate']) {
+                $filters['startDate'] = now()->subDays(30)->toDateString();
+                $filters['endDate'] = now()->toDateString();
+            } elseif ($filters['startDate'] && ! $filters['endDate']) {
+                $filters['endDate'] = now()->toDateString();
+            } elseif (! $filters['startDate'] && $filters['endDate']) {
+                $filters['startDate'] = Carbon::parse($filters['endDate'])->subDays(30)->toDateString();
+            }
+        }
+
+        return $filters;
     }
 }
